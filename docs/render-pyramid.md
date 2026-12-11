@@ -2,7 +2,7 @@
 
 Canonical GeoParquet remains the source of truth. Render files are derived and replaceable.
 
-Render pyramid version 3 uses Web Mercator metric simplification tolerances:
+Render pyramid version 5 uses Web Mercator metric simplification tolerances:
 
 | LOD | Tolerance |
 | ---: | ---: |
@@ -35,26 +35,26 @@ Physical sizing is intentionally decoupled:
 
 - Render row groups target about **4 MiB uncompressed Arrow data** while preserving whole activity rows. This is the mobile-oriented range-read unit.
 - Row-group membership is packed with **Sort-Tile-Recursive (STR)**. The compiler uses projected extent aspect ratio when choosing STR x-stripes so groups tend toward compact, roughly square Web Mercator bboxes rather than long irregular strips.
-- Within each STR group, rows are secondarily sorted by `activity_family`, `start_year`, then `activity_id` for readable deterministic output and locality for less-common filters.
+- Within each STR group, rows are sorted by `activity_id` for deterministic output.
 - Render files target at most about **1 GiB uncompressed Arrow data**. A LOD normally remains one Parquet file containing many ~4 MiB STR row groups; only unusually large levels shard into multiple files.
 
 The 4 MiB and 1 GiB values are tuning targets rather than wire-size guarantees. Parquet compression and column pruning generally reduce actual stored and transferred bytes below the uncompressed Arrow estimates.
 
 ## Screen-space fidelity
 
-“Subpixel” refers to route geometry error on the rendered map, not the intrinsic ground-sample distance of the basemap imagery. The browser computes Web Mercator ground resolution at the camera center:
+“Subpixel” refers to route geometry error on the rendered map, not the intrinsic ground-sample distance of the basemap imagery. The browser computes Web Mercator projected resolution:
 
 ```text
-meters_per_css_pixel = earth_circumference * cos(latitude) / (512 * 2^zoom)
+meters_per_css_pixel = earth_circumference / (512 * 2^zoom)
 ```
 
-It then chooses the coarsest fixed tolerance whose simplification error is no larger than one rendered CSS pixel. Latitude therefore matters in addition to zoom.
+It chooses the coarsest fixed tolerance within the configured pixel error at that scale. Both simplification and pixel scale use projected Web Mercator metres, so an additional latitude correction is not needed. In perspective views the browser also samples local camera scale.
 
 Basemap provider resolution and overview metadata are intentionally not part of this decision. Squiggles currently uses ordinary 256px XYZ raster sources for streets, topo, and imagery; those tile URLs do not expose a reliable native imagery GSD. More importantly, imagery GSD answers how sharp the underlying raster is, while route simplification visibility is determined by the screen-space map projection. Basemap `maxzoom` controls tile availability/overscaling, not route fidelity.
 
-Low, Medium, and High only define vertex budgets: 750k, 1.25M, and 1.75M vertices. If the screen-space preferred level exceeds budget, the renderer walks to coarser levels until it fits or reaches LOD 0. Dense repeated-route hotspots may therefore intentionally use more than one pixel of simplification error to preserve interaction performance.
+Low, Medium, and High set zoom-dependent vertex budgets. At high zoom the 2D ceilings are 500k, 750k, and 1M; 3D ceilings are 325k, 500k, and 650k. If the preferred level exceeds budget, the renderer walks to coarser levels until it fits or reaches LOD 0. With fill-budget enabled (the default), spare budget can select a finer level. Dense repeated-route hotspots may therefore intentionally use more than one pixel of simplification error to preserve interaction performance.
 
-Each render row stores `vertex_count` and `clean_vertex_count`. Compiler metadata records covering bboxes plus total/min/max vertex counts for every render file/row group. Universal selections therefore estimate candidate LODs without exploratory Parquet requests. Arbitrary SQL still selects exact activity IDs in canonical `activities`; render geometry is read only from the chosen LOD and spatially relevant STR groups.
+Each render row stores `vertex_count` and `clean_vertex_count`. Compiler metadata records covering bboxes plus total/min/max vertex counts for every render file/row group. The manifest supports conservative raw vertex estimates; current LOD allocation uses exact count-column scans over the fetch bounds. Arbitrary SQL still selects exact activity IDs in canonical `activities`; render geometry is read only from the chosen LOD and spatially relevant STR groups.
 
 Spatial bboxes are pruning metadata, not clipping boundaries: activities remain whole features and may extend outside the current viewport or any storage group.
 

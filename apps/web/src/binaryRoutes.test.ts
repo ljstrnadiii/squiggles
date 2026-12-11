@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { binaryPathData, pickedActivity, routeColors } from "./binaryRoutes";
+import { binaryPathData, countUniqueActivities, pickedActivity, routeColors } from "./binaryRoutes";
 import type { BinaryRouteBatch } from "./contracts";
 
 const batch: BinaryRouteBatch = {
@@ -26,5 +26,13 @@ describe("GeoArrow binary route data", () => {
     expect(pickedActivity(batch, 1)?.activityId).toBe("b");
     expect(pickedActivity(batch, -1)).toBeNull();
     expect(routeColors(batch, activity => activity.activityId === "a" ? [1, 2, 3, 4] : [5, 6, 7, 8])).toEqual(new Uint8Array([1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 7, 8]));
+  });
+});
+
+describe("candidate route diagnostics", () => {
+  it("counts distinct activities across batches rather than path segments", () => {
+    const split = { ...batch, segmentActivityIndices: new Uint32Array([0, 0, 1]) };
+    expect(countUniqueActivities([split, batch])).toBe(2);
+    expect(countUniqueActivities([])).toBe(0);
   });
 });

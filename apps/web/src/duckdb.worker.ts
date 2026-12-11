@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import * as duckdb from "@duckdb/duckdb-wasm";
 
+import { countUniqueActivities } from "./binaryRoutes";
 import { planRenderLod } from "./renderLodPlan";
 import { DEFAULT_RENDER_SETTINGS, type RenderSettings } from "./renderSettings";
 import { canonicalSourceSql, targetedCanonicalSourceSql } from "./canonicalSource";
@@ -557,26 +558,6 @@ async function queryRenderBatches(
   return { batches: binaryRouteBatches(result, geometry), scan };
 }
 
-async function activityVertexCounts(
-  level: Lod,
-  bounds: Bounds | undefined,
-  clean: boolean,
-): Promise<Map<string, number>> {
-  const { files } = viewportScan(bounds, renderFiles(level));
-  const relation = parquetRelation(files, false);
-  if (!relation) return new Map();
-  const geometryCount = clean ? "clean_vertex_count" : "vertex_count";
-  const table = await connection!.query(
-    `SELECT CAST(a.activity_id AS VARCHAR) activity_id,coalesce(sum(a.${geometryCount}),0) vertex_count FROM ${relation} a${selectionJoin()} WHERE ${viewportPredicate(bounds, clean)} GROUP BY a.activity_id`,
-  );
-  return new Map(
-    table.toArray().map((value) => {
-      const row = value as unknown as Record<string, unknown>;
-      return [String(scalar(row.activity_id)), Number(scalar(row.vertex_count))];
-    }),
-  );
-}
-
 async function render(
   lod: Lod,
   resolution: SystemResolution,
@@ -599,29 +580,15 @@ async function render(
   const budgets = viewportSize?.threeD ? THREE_D_VERTEX_BUDGETS : RESOLUTION_VERTEX_BUDGETS;
   const vertexBudget = settings.vertexBudget ?? budgets[resolution];
   const plan = await planRenderLod(available, fidelityLod, vertexBudget, settings.fillBudget, estimate, startingLod);
-  let plannedLod = plan.lod;
-  const fullVertexEstimate = plan.vertexEstimate;
+  const { lod: plannedLod, vertexEstimate: plannedVertexEstimate } = plan;
   const resolutionPlans = {} as ResolutionRenderPlans;
   for (const name of ["low", "medium", "high"] as const) {
     resolutionPlans[name] = await planRenderLod(available, fidelityLod, budgets[name], settings.fillBudget, estimate);
   }
 
-  let plannedVertexEstimate = fullVertexEstimate;
-  if (fullVertexEstimate > vertexBudget) {
-    const plannedIndex = available.indexOf(plannedLod);
-    const coarserLod = plannedIndex > 0 ? available[plannedIndex - 1] : undefined;
-    const coarserEstimate = coarserLod == null ? null : await estimate(coarserLod);
-    if (coarserLod != null && coarserEstimate != null && coarserEstimate <= vertexBudget) {
-      // Prefer one coarser complete representation over dropping whole routes.
-      plannedLod = coarserLod;
-      plannedVertexEstimate = coarserEstimate;
-    }
-  }
-
-  const candidateRoutes = (await activityVertexCounts(plannedLod, bounds, clean)).size;
-  const diagnostics = { requestedLod: fidelityLod, candidateRoutes };
   const rawEstimate = await rawVertexEstimate(visibleBounds, plan.vertexEstimate);
   const { batches, scan } = await queryRenderBatches(plannedLod, bounds, clean);
+  const diagnostics = { requestedLod: fidelityLod, candidateRoutes: countUniqueActivities(batches) };
   if (scan.files.length === 0 || batches.length === 0) {
     return {
       diagnostics,
