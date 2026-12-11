@@ -11,7 +11,7 @@
 - **Rendering scale:** fixed-tolerance LOD pyramid + runtime vertex budget.
 - **Render storage:** one logical render dataset with `lod` as the first physical partition; no family/year Hive fan-out.
 - **Geometry identity:** render activities remain whole and are never clipped to spatial tile boundaries.
-- **LOD semantics:** zoom/pixel scale selects the fidelity ceiling; Low/Medium/High change only the vertex budget.
+- **LOD semantics:** zoom/pixel scale selects preferred fidelity; fill-budget mode can exceed it, and Low/Medium/High change the vertex budget.
 - **Budget fallback:** dense viewports may move to a coarser LOD to stay interactive.
 - **Viewport reads:** bbox pruning happens from manifest metadata before geometry reads where possible.
 - **Published startup:** persist the resolved starting LOD and vertex estimate as a one-time startup hint.
@@ -47,7 +47,7 @@
 - STR is the primary render ordering strategy because the dominant access pattern is a rectangular viewport over all activities.
 - STR stripe count is adjusted for Web Mercator extent aspect ratio to favor compact, approximately square row-group bboxes.
 - `activity_family`, `start_year`, then `activity_id` are secondary ordering keys inside each STR group rather than physical partition keys.
-- Compiler metadata stores bbox and vertex-count aggregates so universal selections can fall back through LODs without exploratory Parquet requests.
+- Compiler metadata stores bbox and vertex-count aggregates; current LOD allocation uses exact count-column scans over fetch bounds.
 - Direct Arrow rendering remains the default; alternate render stacks require benchmark evidence.
 - Performance changes should be evaluated with startup/render diagnostics and consistent dataset/query/camera inputs.
 

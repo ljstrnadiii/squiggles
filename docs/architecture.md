@@ -36,7 +36,7 @@
 
 ## Render LOD pyramid
 
-Render pyramid version 3 has eight fixed-tolerance LODs, roughly one for every two Web Mercator zoom levels:
+Render pyramid version 5 has eight fixed-tolerance LODs, roughly one for every two Web Mercator zoom levels:
 
 | LOD | Tolerance |
 | ---: | ---: |
@@ -51,7 +51,7 @@ Render pyramid version 3 has eight fixed-tolerance LODs, roughly one for every t
 
 LOD is the first physical storage boundary. A render file and row group contain exactly one simplification level. Each row records `vertex_count` and `clean_vertex_count`; the manifest records bbox plus sum/min/max vertex counts for each physical file/row group.
 
-Low, Medium, and High are vertex budgets only: 750k, 1.25M, and 1.75M vertices. They do not alter tolerance semantics. Zoom establishes the preferred approximately subpixel LOD; dense hotspots may move to a coarser level to preserve responsiveness.
+Low, Medium, and High set zoom-dependent vertex budgets with 2D ceilings of 500k, 750k, and 1M, and lower 3D ceilings. They do not alter tolerance semantics. Zoom establishes the preferred LOD; dense hotspots may use a coarser level, while fill-budget mode can choose a finer one.
 
 ## Physical render layout
 
@@ -69,7 +69,7 @@ render/
     part-00001.parquet  # only if this LOD exceeds the file target
 ```
 
-There is intentionally no `activity_family` or `start_year` Hive fan-out in the render dataset. The dominant heatmap workload is spatial and usually asks for all activities, so physical locality is optimized for rectangular viewport reads first. Family/year remain normal columns and secondary sort keys inside spatial groups.
+There is intentionally no `activity_family` or `start_year` Hive fan-out in the render dataset. The dominant heatmap workload is spatial and usually asks for all activities, so physical locality is optimized for rectangular viewport reads first. Activity attributes remain in the canonical/metadata datasets; render rows are keyed by activity ID.
 
 Three independent layout decisions matter:
 
@@ -77,7 +77,7 @@ Three independent layout decisions matter:
 - **Row groups** target about **4 MiB uncompressed Arrow data** and preserve whole activities. They are packed with **Sort-Tile-Recursive (STR)** so their covering bboxes are compact and approximately square in Web Mercator space.
 - **Files** target at most about **1 GiB uncompressed Arrow data**. Each LOD therefore normally remains one Parquet file containing many ~4 MiB STR row groups; only unusually large LODs shard into multiple files.
 
-The STR implementation estimates how many activity rows fit in a row group, chooses x-stripes from the projected dataset aspect ratio, sorts by projected x and then y, and cuts the resulting order at the byte target. Once membership in an STR group is fixed, rows are secondarily ordered by `activity_family`, `start_year`, and `activity_id`. This preserves the spatial bbox while improving locality for less-common categorical and time filters.
+The STR implementation estimates how many activity rows fit in a row group, chooses x-stripes from the projected dataset aspect ratio, sorts by projected x and then y, and cuts the resulting order at the byte target. Once membership in an STR group is fixed, rows are ordered by `activity_id`.
 
 The 4 MiB and 1 GiB values are tuning targets, not wire-size guarantees. Parquet compression and column pruning generally make actual HTTP range transfers and stored file sizes smaller than their uncompressed Arrow estimates.
 
@@ -110,7 +110,7 @@ The browser records the last resolved LOD and planned vertex estimate for each r
 - LOD-first render partitions.
 - STR-packed, spatially compact row groups for rectangular viewport reads.
 - Spatially ordered whole activities; never tile-clipped geometry.
-- `activity_family`, `start_year`, then `activity_id` as secondary ordering within STR groups.
+- `activity_id` as secondary ordering within STR groups.
 - ~4 MiB render row groups for mobile-oriented range reads.
 - ~1 GiB maximum uncompressed file target, normally one file per LOD.
 - Manifest file/row-group bboxes and vertex sums.

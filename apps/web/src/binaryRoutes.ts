@@ -40,3 +40,12 @@ export function routeColors(
   });
   return colors;
 }
+
+/** Count selected activity identities, not rendered path segments or Arrow batches. */
+export function countUniqueActivities(batches: readonly BinaryRouteBatch[]): number {
+  const ids = new Set<string>();
+  for (const batch of batches) {
+    for (const activity of batch.activities) ids.add(activity.activityId);
+  }
+  return ids.size;
+}

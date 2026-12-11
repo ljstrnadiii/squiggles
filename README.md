@@ -69,9 +69,9 @@ See [query schema](docs/query-schema.md).
 - GeoArrow buffers move directly from DuckDB to deck.gl.
 - Viewport bbox pruning limits candidate files and row groups.
 - LOD is selected from zoom plus a vertex budget.
-- Render pyramid targets: 40, 100, 400, 2,000 vertices, then raw geometry.
-- Resolution budgets: Low 250k, Medium 750k, High 1.25M visible vertices.
-- Desktop geometry cache: up to 512 MiB; coarse-pointer devices: 128 MiB.
+- Render pyramid: seven fixed Web Mercator tolerances (2048 m to 0.5 m), then full geometry.
+- Resolution budgets vary with zoom and 2D/3D mode; 2D ceilings are Low 500k, Medium 750k, High 1M fetched vertices.
+- Geometry cache budgets: Low 128 MiB, Medium 256 MiB, High 512 MiB.
 - Small viewport moves can reuse enclosing cached geometry.
 - Heat rendering is computed in the browser from selected geometry.
 
