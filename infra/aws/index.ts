@@ -25,6 +25,30 @@ new aws.ecr.LifecyclePolicy("ingest", { repository: ingestRepository.name, polic
 
 const eastRegion = new aws.Provider("us-east-1", { region: "us-east-1" });
 const hostedZone = aws.route53.getZoneOutput({ name: domainName, privateZone: false });
+
+if (domainName === "squiggles.io") {
+  new aws.route53.Record("snowfall-site", {
+    zoneId: hostedZone.zoneId,
+    name: "snowfall.squiggles.io",
+    type: "CNAME",
+    ttl: 300,
+    records: ["custom-domains.chatgpt.site."],
+  });
+  new aws.route53.Record("snowfall-verification", {
+    zoneId: hostedZone.zoneId,
+    name: "_openai-site-verification.snowfall.squiggles.io",
+    type: "TXT",
+    ttl: 300,
+    records: ["openai-site-verification=s9cvR-QNKftFVA1cpHJI-bGiS429C8pY2dCxg5PcZiI"],
+  });
+  new aws.route53.Record("snowfall-hostname", {
+    zoneId: hostedZone.zoneId,
+    name: "_cf-custom-hostname.snowfall.squiggles.io",
+    type: "TXT",
+    ttl: 300,
+    records: ["05b9db2d-9983-455e-9926-84742be1afbd"],
+  });
+}
 // These bootstrap-created identities are imported so subsequent changes remain Pulumi-owned.
 const emailIdentity = new aws.sesv2.EmailIdentity("notifications", { emailIdentity: domainName }, { import: domainName, protect: protectData });
 for (let index = 0; index < 3; index += 1) {
