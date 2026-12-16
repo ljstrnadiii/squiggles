@@ -48,6 +48,28 @@ if (domainName === "squiggles.io") {
     ttl: 300,
     records: ["05b9db2d-9983-455e-9926-84742be1afbd"],
   });
+
+  new aws.route53.Record("weather-relay-site", {
+    zoneId: hostedZone.zoneId,
+    name: "weather-relay.squiggles.io",
+    type: "CNAME",
+    ttl: 300,
+    records: ["custom-domains.chatgpt.site."],
+  });
+  new aws.route53.Record("weather-relay-verification", {
+    zoneId: hostedZone.zoneId,
+    name: "_openai-site-verification.weather-relay.squiggles.io",
+    type: "TXT",
+    ttl: 300,
+    records: ["openai-site-verification=KpTsMLQgqbE6deaqzYwrT-jZt4ftuou0LOht0pshiBY"],
+  });
+  new aws.route53.Record("weather-relay-hostname", {
+    zoneId: hostedZone.zoneId,
+    name: "_cf-custom-hostname.weather-relay.squiggles.io",
+    type: "TXT",
+    ttl: 300,
+    records: ["2b9f646c-4cf7-4fd4-a096-cbd6c8b450d5"],
+  });
 }
 // These bootstrap-created identities are imported so subsequent changes remain Pulumi-owned.
 const emailIdentity = new aws.sesv2.EmailIdentity("notifications", { emailIdentity: domainName }, { import: domainName, protect: protectData });
