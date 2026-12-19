@@ -44,13 +44,10 @@ Clean mode projects those values into the normal logical `activities` columns. C
 
 Each dataset contains render levels for:
 
-- LOD0: ~40 vertices/activity
-- LOD1: ~100
-- LOD2: ~400
-- LOD3: ~2,000
-- LOD4: raw
+- LOD0–6: fixed projected Web Mercator tolerances of 2048, 512, 128, 32, 8, 2, and 0.5 metres.
+- LOD7: full geometry.
 
-Render files carry lightweight route metadata, bbox information, and geometry for direct viewport rendering.
+Render files carry activity IDs, bbox information, vertex counts, and raw/clean geometry for direct viewport rendering. See [render pyramid](render-pyramid.md).
 
 ## Manifest
 
